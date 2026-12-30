@@ -1,3 +1,4 @@
+import type { PlacePieceResult } from "./board";
 import { GameBoard } from "./board";
 
 interface GameSessionStorage {
@@ -6,6 +7,16 @@ interface GameSessionStorage {
 }
 
 type GameState = "playing" | "nomoves" | "gameover";
+
+export interface PlayPieceOutcome {
+  result: PlacePieceResult;
+  pointsEarned: number;
+  basePoints: number;
+  linePoints: number;
+  allClearBonus: number;
+  comboCount: number;
+  isNewBest: boolean;
+}
 
 export class GameSession {
   #storage: GameSessionStorage;
@@ -46,6 +57,10 @@ export class GameSession {
   }
 
   #comboCount = 0;
+  get comboCount(): number {
+    return this.#comboCount;
+  }
+
   #movesSinceClear = 0;
 
   newGame(): void {
@@ -65,5 +80,53 @@ export class GameSession {
       return true;
     }
     return false;
+  }
+
+  playPiece(
+    slotIndex: number,
+    row: number,
+    col: number,
+  ): PlayPieceOutcome | null {
+    const result = this.#gameBoard.placePiece(slotIndex, row, col);
+    if (!result) return null;
+
+    const basePoints = result.placedCells.length;
+    const allClearBonus = result.allClear ? 300 : 0;
+    let linePoints = 0;
+
+    if (result.totalLines > 0) {
+      this.#comboCount += 1;
+      this.#movesSinceClear = 0;
+
+      const lineBase = result.totalLines * 10;
+      const multiMult =
+        result.totalLines === 1
+          ? 1
+          : result.totalLines === 2
+            ? 1.5
+            : result.totalLines === 3
+              ? 2.2
+              : 3.0;
+      const comboMult = 1 + (this.#comboCount - 1) * 0.5;
+      linePoints = Math.round(lineBase * multiMult * comboMult);
+    } else {
+      this.#movesSinceClear += 1;
+      if (this.#movesSinceClear >= 3) {
+        this.#comboCount = 0;
+      }
+    }
+
+    const pointsEarned = basePoints + linePoints + allClearBonus;
+    const isNewBest = this.addScore(pointsEarned);
+
+    return {
+      result,
+      pointsEarned,
+      basePoints,
+      linePoints,
+      allClearBonus,
+      comboCount: this.#comboCount,
+      isNewBest,
+    };
   }
 }

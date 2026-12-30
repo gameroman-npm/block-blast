@@ -1,5 +1,6 @@
 import { GRID_SIZE } from "./config";
-import { pickWeightedShape, SHAPES, type Shape } from "./shapes";
+import type { Shape } from "./shapes";
+import { pickWeightedShape, SHAPES } from "./shapes";
 
 export interface TrayPiece {
   shape: Shape;
@@ -7,6 +8,21 @@ export interface TrayPiece {
 }
 
 type Tray = [TrayPiece | null, TrayPiece | null, TrayPiece | null];
+
+export interface PlacedCell {
+  row: number;
+  col: number;
+  colorIdx: number;
+}
+
+export interface PlacePieceResult {
+  placedCells: PlacedCell[];
+  rows: number[];
+  cols: number[];
+  clearedCells: PlacedCell[];
+  totalLines: number;
+  allClear: boolean;
+}
 
 export class GameBoard {
   #colors: number;
@@ -149,10 +165,80 @@ export class GameBoard {
     return { rows: fullRows, cols: fullCols };
   }
 
-  consumeTrayPiece(slotIndex: number): TrayPiece | null {
-    if (slotIndex < 0 || slotIndex >= this.#tray.length) return null;
-    const piece = this.#tray[slotIndex] ?? null;
+  placePiece(
+    slotIndex: number,
+    row: number,
+    col: number,
+  ): PlacePieceResult | null {
+    const piece = this.#tray[slotIndex];
+    if (!piece || !this.canPlaceShapeAt(piece.shape, row, col)) {
+      return null;
+    }
+
     this.#tray[slotIndex] = null;
-    return piece;
+
+    const placedCells: PlacedCell[] = [];
+    for (const [dx, dy] of piece.shape.cells) {
+      const r = row + dy;
+      const c = col + dx;
+      this.#board[r]![c] = piece.colorIdx;
+      placedCells.push({ row: r, col: c, colorIdx: piece.colorIdx });
+    }
+
+    const rows: number[] = [];
+    const cols: number[] = [];
+
+    for (let r = 0; r < GRID_SIZE; r++) {
+      if (this.#board[r]!.every((v) => v !== -1)) rows.push(r);
+    }
+    for (let c = 0; c < GRID_SIZE; c++) {
+      let full = true;
+      for (let r = 0; r < GRID_SIZE; r++) {
+        if (this.#board[r]![c] === -1) {
+          full = false;
+          break;
+        }
+      }
+      if (full) cols.push(c);
+    }
+
+    const clearedMap = new Map<string, PlacedCell>();
+    for (const r of rows) {
+      for (let c = 0; c < GRID_SIZE; c++) {
+        clearedMap.set(`${r},${c}`, {
+          row: r,
+          col: c,
+          colorIdx: this.#board[r]![c]!,
+        });
+      }
+    }
+    for (const c of cols) {
+      for (let r = 0; r < GRID_SIZE; r++) {
+        clearedMap.set(`${r},${c}`, {
+          row: r,
+          col: c,
+          colorIdx: this.#board[r]![c]!,
+        });
+      }
+    }
+
+    const clearedCells = [...clearedMap.values()];
+    for (const cell of clearedCells) {
+      this.#board[cell.row]![cell.col] = -1;
+    }
+
+    const totalLines = rows.length + cols.length;
+    const allClear =
+      totalLines > 0 &&
+      this.#board.every((rowCells) => rowCells.every((v) => v === -1));
+
+    return {
+      placedCells,
+      rows,
+      cols,
+      clearedCells,
+      totalLines,
+      allClear,
+    };
   }
 }
