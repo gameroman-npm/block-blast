@@ -10,12 +10,16 @@ type Tray = [TrayPiece | null, TrayPiece | null, TrayPiece | null];
 
 export class GameBoard {
   #colors: number;
-  #board: number[][] = [];
   #tray: Tray = [null, null, null];
 
   constructor(colors: number) {
     this.#colors = colors;
     this.reset();
+  }
+
+  #board: number[][] = [];
+  get board(): number[][] {
+    return this.#board;
   }
 
   reset(): void {
