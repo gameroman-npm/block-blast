@@ -1,6 +1,7 @@
 import { GRID_SIZE } from "./config";
 import type { Shape } from "./shapes";
-import { pickWeightedShape, SHAPES } from "./shapes";
+import { pickWeightedShape } from "./shapes";
+import { findPlacementOrder, findPlacementSequence } from "./solver";
 
 export interface TrayPiece {
   shape: Shape;
@@ -86,44 +87,47 @@ export class GameBoard {
   }
 
   #createTrayPiece(shape: Shape, random: () => number): TrayPiece {
-    const colorIdx = Math.floor(random() * this.#colors);
+    const colorIdx = Math.min(
+      Math.floor(random() * this.#colors),
+      this.#colors - 1,
+    );
     return { shape, colorIdx };
   }
 
-  refillTray(random: () => number = Math.random): void {
-    const newShapes = [
-      pickWeightedShape(random),
-      pickWeightedShape(random),
-      pickWeightedShape(random),
-    ];
-
-    // Smart Piece Generator: ensure at least one piece can legally fit if any shape fits
-    let anyFits = false;
-    for (const newShape of newShapes) {
-      if (this.canShapeFitAnywhere(newShape)) {
-        anyFits = true;
-        break;
-      }
+  #setTray(shapes: Shape[], random: () => number): void {
+    for (let i = shapes.length - 1; i > 0; i--) {
+      const j = Math.min(Math.floor(random() * (i + 1)), i);
+      [shapes[i], shapes[j]] = [shapes[j]!, shapes[i]!];
     }
-
-    if (!anyFits) {
-      const fittingShapes = [];
-      for (const shape of SHAPES) {
-        if (this.canShapeFitAnywhere(shape)) {
-          fittingShapes.push(shape);
-        }
-      }
-      if (fittingShapes.length > 0) {
-        const replaceSlot = Math.floor(random() * 3);
-        const chosen =
-          fittingShapes[Math.floor(random() * fittingShapes.length)]!;
-        newShapes[replaceSlot] = chosen;
-      }
-    }
-
     for (let j = 0; j < 3; j++) {
-      this.#tray[j] = this.#createTrayPiece(newShapes[j]!, random);
+      this.#tray[j] = this.#createTrayPiece(shapes[j]!, random);
     }
+  }
+
+  refillTray(random: () => number = Math.random): void {
+    // Prefer the original weighted random draw whenever it is already solvable.
+    for (let attempt = 0; attempt < 8; attempt++) {
+      const newShapes = [
+        pickWeightedShape(random),
+        pickWeightedShape(random),
+        pickWeightedShape(random),
+      ];
+      if (findPlacementOrder(this.#board, newShapes)) {
+        this.#setTray(newShapes, random);
+        return;
+      }
+    }
+
+    // Otherwise construct the tray from a real sequence of legal placements so
+    // that all three pieces can be placed in some order without losing. On a
+    // board where no such sequence exists, keep the longest possible sequence.
+    const newShapes = findPlacementSequence(this.#board, random, 3).map(
+      (step) => step.shape,
+    );
+    while (newShapes.length < 3) {
+      newShapes.push(pickWeightedShape(random));
+    }
+    this.#setTray(newShapes, random);
   }
 
   computePotentialClears(
