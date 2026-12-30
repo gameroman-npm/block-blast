@@ -1,1 +1,3 @@
-export const GRID_SIZE = 8;
+export * from "./board";
+export * from "./config";
+export * from "./shapes";
