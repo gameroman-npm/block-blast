@@ -10,7 +10,6 @@ type Tray = [TrayPiece | null, TrayPiece | null, TrayPiece | null];
 
 export class GameBoard {
   #colors: number;
-  #tray: Tray = [null, null, null];
 
   constructor(colors: number) {
     this.#colors = colors;
@@ -20,6 +19,11 @@ export class GameBoard {
   #board: number[][] = [];
   get board(): number[][] {
     return this.#board;
+  }
+
+  #tray: Tray = [null, null, null];
+  get tray(): Tray {
+    return this.#tray;
   }
 
   reset(): void {
@@ -72,9 +76,9 @@ export class GameBoard {
 
   refillTray(random: () => number = Math.random): void {
     const newShapes = [
-      pickWeightedShape(),
-      pickWeightedShape(),
-      pickWeightedShape(),
+      pickWeightedShape(random),
+      pickWeightedShape(random),
+      pickWeightedShape(random),
     ];
 
     // Smart Piece Generator: ensure at least one piece can legally fit if any shape fits
@@ -104,5 +108,51 @@ export class GameBoard {
     for (let j = 0; j < 3; j++) {
       this.#tray[j] = this.#createTrayPiece(newShapes[j]!, random);
     }
+  }
+
+  computePotentialClears(
+    shape: Shape,
+    row: number,
+    col: number,
+  ): { rows: number[]; cols: number[] } {
+    // Temporarily mark cells to check completed rows/cols
+    const tempSet = new Set<string>();
+    for (const [dx, dy] of shape.cells) {
+      tempSet.add(`${row + dy},${col + dx}`);
+    }
+
+    const fullRows = [];
+    const fullCols = [];
+
+    for (let r = 0; r < GRID_SIZE; r++) {
+      let rowFull = true;
+      for (let c = 0; c < GRID_SIZE; c++) {
+        if (this.#board[r]![c] === -1 && !tempSet.has(`${r},${c}`)) {
+          rowFull = false;
+          break;
+        }
+      }
+      if (rowFull) fullRows.push(r);
+    }
+
+    for (let c = 0; c < GRID_SIZE; c++) {
+      let colFull = true;
+      for (let r = 0; r < GRID_SIZE; r++) {
+        if (this.#board[r]![c] === -1 && !tempSet.has(`${r},${c}`)) {
+          colFull = false;
+          break;
+        }
+      }
+      if (colFull) fullCols.push(c);
+    }
+
+    return { rows: fullRows, cols: fullCols };
+  }
+
+  consumeTrayPiece(slotIndex: number): TrayPiece | null {
+    if (slotIndex < 0 || slotIndex >= this.#tray.length) return null;
+    const piece = this.#tray[slotIndex] ?? null;
+    this.#tray[slotIndex] = null;
+    return piece;
   }
 }

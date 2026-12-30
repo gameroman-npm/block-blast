@@ -262,7 +262,7 @@ function computeTotalShapeWeight(): number {
 
 export const TOTAL_SHAPE_WEIGHT: number = computeTotalShapeWeight();
 
-export function pickWeightedShape(random: () => number = Math.random): Shape {
+export function pickWeightedShape(random: () => number): Shape {
   const roll = random() * TOTAL_SHAPE_WEIGHT;
   let acc = 0;
   for (const shape of SHAPES) {

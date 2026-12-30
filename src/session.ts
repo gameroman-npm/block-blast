@@ -41,6 +41,9 @@ export class GameSession {
   get gameState(): GameState {
     return this.#gameState;
   }
+  set gameState(state: GameState) {
+    this.#gameState = state;
+  }
 
   #comboCount = 0;
   #movesSinceClear = 0;
